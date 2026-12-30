@@ -21,10 +21,10 @@ Matrix orthonormalBasis(const Matrix& a) {
   return qr.householderQ() * Matrix::Identity(a.rows(), a.cols());
 }
 
-} 
+}
 
-SyntheticPanels syntheticPanels(
-  Eigen::Index t, Eigen::Index p, Eigen::Index q, const Vector& strengths, std::uint64_t seed) {
+SyntheticPanels syntheticPanels(Eigen::Index t, Eigen::Index p, Eigen::Index q,
+                                 const Vector& strengths, std::uint64_t seed) {
   const auto rank = strengths.size();
   if (t <= 0 || p <= 0 || q <= 0 || rank > std::min(p, q) || !strengths.allFinite() ||
     (strengths.array() <= 0.0).any() || (strengths.array() >= 1.0).any() ||
@@ -39,9 +39,11 @@ SyntheticPanels syntheticPanels(
   if (rank != 0) {
     u = thinQR(detail::gaussian(p, rank, rng)).Q;
     v = thinQR(detail::gaussian(q, rank, rng)).Q;
+
+    // The noise root differs from identity only in the span of V.
     const Vector rho2 = strengths.array().square();
-    const Vector root_adjustment = -rho2.array() / (1.0 + (1.0 - rho2.array()).sqrt());
     // Rationalize sqrt(1 - rho^2) - 1 to avoid cancellation for weak signals.
+    const Vector root_adjustment = -rho2.array() / (1.0 + (1.0 - rho2.array()).sqrt());
     const Matrix update = (x * u) * strengths.asDiagonal() + (y * v) * root_adjustment.asDiagonal();
     y.noalias() += update * v.transpose();
   }
@@ -53,10 +55,11 @@ double projectionDistance(const Matrix& a, const Matrix& b) {
     !a.allFinite() || !b.allFinite()) {
     throw std::invalid_argument("Subspaces must occupy the same finite feature space");
   }
+
   const Matrix qa = orthonormalBasis(a);
   const Matrix qb = orthonormalBasis(b);
   const Matrix overlap = qb.transpose() * qa;
   return std::sqrt((qa - qb * overlap).squaredNorm() + (qb - qa * overlap.transpose()).squaredNorm());
 }
 
-} 
+}

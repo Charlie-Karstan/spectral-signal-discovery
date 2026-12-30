@@ -21,21 +21,25 @@ Matrix crossProduct(const Matrix& left_basis, const Matrix& right_basis, const M
 }
 
 template <class Forward, class Transpose>
-SVDResult approximate(Eigen::Index rows, Eigen::Index columns, const RandomizedOptions& options,
-  Forward forward, Transpose transpose) {
+SVDResult rangeSvd(Eigen::Index rows, Eigen::Index columns, const RandomizedOptions& options,
+                   Forward forward, Transpose transpose) {
   const auto [rank, oversampling, iterations, seed] = options;
   const auto dimension = std::min(rows, columns);
   if (rank <= 0 || rank > dimension || oversampling < 0 || iterations < 0) {
     throw std::invalid_argument("Invalid randomized SVD rank, oversampling or iteration count");
   }
+
   const auto width = rank + std::min(oversampling, dimension - rank);
   std::mt19937_64 rng(seed);
   const Matrix omega = detail::gaussian(columns, width, rng);
   Matrix q = thinQR(forward(omega)).Q;
+
+  // Reorthogonalize each pass before smaller singular directions are lost.
   for (Eigen::Index i = 0; i < iterations; ++i) {
     const Matrix z = thinQR(transpose(q)).Q;
     q = thinQR(forward(z)).Q;
   }
+
   // Factor (Q^T A)^T so the sketch stays tall.
   const SVDResult bt = thinSVD(transpose(q));
   return {q * bt.V.leftCols(rank), bt.s.head(rank), bt.U.leftCols(rank)};
@@ -47,7 +51,7 @@ SVDResult randomizedSVD(const Matrix& matrix, const RandomizedOptions& options) 
   if (matrix.size() == 0 || !matrix.allFinite()) {
     throw std::invalid_argument("Randomized SVD requires a nonempty finite matrix");
   }
-  return approximate(
+  return rangeSvd(
     matrix.rows(), matrix.cols(), options, [&](const Matrix& rhs) -> Matrix { return matrix * rhs; },
     [&](const Matrix& rhs) -> Matrix { return matrix.transpose() * rhs; });
 }
@@ -62,7 +66,7 @@ Matrix ccaCrossMultiply(const Matrix& qx, const Matrix& qy, const Matrix& right)
 
 SVDResult randomizedCcaSVD(const Matrix& qx, const Matrix& qy, const RandomizedOptions& options) {
   validateBases(qx, qy);
-  return approximate(
+  return rangeSvd(
     qx.cols(), qy.cols(), options, [&](const Matrix& rhs) { return crossProduct(qx, qy, rhs); },
     [&](const Matrix& rhs) { return crossProduct(qy, qx, rhs); });
 }
@@ -77,4 +81,4 @@ CcaFit fitCcaRandomized(
   return recoverCca(bx, by, randomizedCcaSVD(bx.q, by.q, options));
 }
 
-} 
+}

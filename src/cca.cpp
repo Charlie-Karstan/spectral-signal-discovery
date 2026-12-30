@@ -48,7 +48,7 @@ Vector clampCorrelations(const Vector& values) {
   return values.cwiseMax(0.0).cwiseMin(1.0);
 }
 
-} 
+}
 
 Matrix CcaModel::transformX(const Matrix& x) const {
   return transform(x, x_mean, x_directions);
@@ -70,6 +70,7 @@ CcaBasis factorCcaPanel(const Matrix& panel, double pivot_tolerance) {
   if (!std::isfinite(scale) || scale == 0.0) {
     throw std::invalid_argument("CCA panel could not be centered or has zero variance");
   }
+  // Factor at a safe scale, then restore R to the original units.
   centered /= scale;
 
   Eigen::ColPivHouseholderQR<Matrix> qr(centered);
@@ -77,6 +78,7 @@ CcaBasis factorCcaPanel(const Matrix& panel, double pivot_tolerance) {
   if (qr.rank() != panel.cols()) {
     throw std::invalid_argument("CCA panel is rank deficient at the requested pivot tolerance");
   }
+
   Matrix q = qr.householderQ() * Matrix::Identity(panel.rows(), panel.cols());
   Matrix r = qr.matrixR().topRows(panel.cols()).triangularView<Eigen::Upper>();
   r *= scale;
@@ -98,11 +100,13 @@ CcaFit recoverCca(const CcaBasis& x, const CcaBasis& y, const SVDResult& svd) {
   }
 
   const double score_scale = std::sqrt(static_cast<double>(x.q.rows() - 1));
+  // Undo the column pivots after solving R a = sqrt(T - 1) U.
   const Matrix pivoted_x = x.r.triangularView<Eigen::Upper>().solve(score_scale * svd.U);
   const Matrix pivoted_y = y.r.triangularView<Eigen::Upper>().solve(score_scale * svd.V);
   if (!pivoted_x.allFinite() || !pivoted_y.allFinite()) {
     throw std::runtime_error("CCA triangular solve produced nonfinite directions");
   }
+
   CcaModel model{clampCorrelations(svd.s), x.permutation * pivoted_x, y.permutation * pivoted_y,
                  x.mean, y.mean};
   return {std::move(model), score_scale * (x.q * svd.U), score_scale * (y.q * svd.V)};
@@ -138,6 +142,8 @@ CcaFit fitCcaWhitening(const Matrix& x, const Matrix& y) {
   const double scale = std::sqrt(static_cast<double>(x.rows() - 1));
   const Matrix xc = (x.rowwise() - x_mean) / scale;
   const Matrix yc = (y.rowwise() - y_mean) / scale;
+
+  // The whitened panels and the QR bases are related by orthogonal rotations.
   const Matrix wx = symmetricPowerSPD(xc.transpose() * xc, -0.5);
   const Matrix wy = symmetricPowerSPD(yc.transpose() * yc, -0.5);
   const SVDResult svd = thinSVD((xc * wx).transpose() * (yc * wy));
@@ -147,4 +153,4 @@ CcaFit fitCcaWhitening(const Matrix& x, const Matrix& y) {
   return {std::move(model), std::move(xs), std::move(ys)};
 }
 
-} 
+}

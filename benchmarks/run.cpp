@@ -90,10 +90,7 @@ void runCase(Index p, bool separated, Index repetitions, std::uint64_t seed, Out
 
   const auto sketch_seed = seed + 1;
   const std::array settings{
-    RandomizedOptions{4, 4, 0, sketch_seed},
-    RandomizedOptions{8, 4, 0, sketch_seed},
     RandomizedOptions{8, 16, 0, sketch_seed},
-    RandomizedOptions{8, 16, 1, sketch_seed},
     RandomizedOptions{8, 16, 2, sketch_seed}
   };
   for (const auto& options : settings) {
@@ -137,27 +134,26 @@ void runCase(Index p, bool separated, Index repetitions, std::uint64_t seed, Out
     }
   }
 
-  for (const auto width : {8, 24}) {
-    // Fixed dense input shared by all three product timings.
-    const Matrix rhs =
-      Matrix::NullaryExpr(q, width, [](Index i, Index j) { return std::sin(0.13 * (i + 1) * (j + 1)); });
-    const Timing explicit_product = measure(repetitions, [&] {
-      const Matrix result = cross * rhs;
-      return result(0, 0);
-    });
-    const Timing build_and_apply = measure(repetitions, [&] {
-      const Matrix k = qx.transpose() * qy;
-      const Matrix result = k * rhs;
-      return result(0, 0);
-    });
-    const Timing implicit_product =
-      measure(repetitions, [&] { return ccaCrossMultiply(qx, qy, rhs)(0, 0); });
-    const auto product_error = (ccaCrossMultiply(qx, qy, rhs) - cross * rhs).norm();
-    out.products << regime << ',' << t << ',' << p << ',' << q << ',' << width << ',' << repetitions << ','
-                 << explicit_product << ',' << build_and_apply << ',' << implicit_product << ','
-                 << product_error << ',' << static_cast<double>(p) * q * sizeof(double) << ','
-                 << static_cast<double>(t) * width * sizeof(double) << '\n';
-  }
+  constexpr Index width = 24;
+  // Fixed dense input shared by all three product timings.
+  const Matrix rhs =
+    Matrix::NullaryExpr(q, width, [](Index i, Index j) { return std::sin(0.13 * (i + 1) * (j + 1)); });
+  const Timing explicit_product = measure(repetitions, [&] {
+    const Matrix result = cross * rhs;
+    return result(0, 0);
+  });
+  const Timing build_and_apply = measure(repetitions, [&] {
+    const Matrix k = qx.transpose() * qy;
+    const Matrix result = k * rhs;
+    return result(0, 0);
+  });
+  const Timing implicit_product =
+    measure(repetitions, [&] { return ccaCrossMultiply(qx, qy, rhs)(0, 0); });
+  const auto product_error = (ccaCrossMultiply(qx, qy, rhs) - cross * rhs).norm();
+  out.products << regime << ',' << t << ',' << p << ',' << q << ',' << width << ',' << repetitions << ','
+               << explicit_product << ',' << build_and_apply << ',' << implicit_product << ','
+               << product_error << ',' << static_cast<double>(p) * q * sizeof(double) << ','
+               << static_cast<double>(t) * width * sizeof(double) << '\n';
   std::cout << regime << ", p=" << p << " complete\n" << std::flush;
 }
 

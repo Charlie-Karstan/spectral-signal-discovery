@@ -11,10 +11,12 @@ WachterLaw::WachterLaw(Eigen::Index observations, Eigen::Index p, Eigen::Index q
   if (observations < 3 || p <= 0 || q <= 0 || q >= observations - 1 || p >= observations - 1 - q) {
     throw std::invalid_argument("Wachter law requires positive p and q with p + q < T - 1");
   }
+
   const double n = static_cast<double>(observations - 1);
   const double cx = p / n;
   const double cy = q / n;
   min_ratio_ = std::min(cx, cy);
+  // A squared difference keeps the lower edge nonnegative when cx and cy are close.
   const double a = std::sqrt(cx * (1.0 - cy));
   const double b = std::sqrt(cy * (1.0 - cx));
   lower_ = (a - b) * (a - b);
@@ -60,4 +62,4 @@ CcaModel filterCca(const CcaModel& model, double threshold) {
     model.y_directions.leftCols(rank), model.x_mean, model.y_mean};
 }
 
-} 
+}
