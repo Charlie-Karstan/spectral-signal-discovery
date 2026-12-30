@@ -19,6 +19,10 @@ struct ForecastPanel {
 ForecastPanel makeForecastPanel(const std::vector<int>& dates, const Matrix& returns, Eigen::Index horizon,
   Eigen::Index momentum, Eigen::Index volatility);
 
+// Five-session blocks. Predict the next log variance from two completed
+// histories per industry: the last block and the mean of the last four.
+ForecastPanel makeVolatilityPanel(const std::vector<int>& dates, const Matrix& returns);
+
 struct RowSlice {
   Eigen::Index start;
   Eigen::Index size;
@@ -44,6 +48,9 @@ struct LinearForecast {
 
 LinearForecast fitCcaForecast(const CcaFit& training, const Matrix& y, Eigen::Index rank);
 LinearForecast fitRidgeForecast(const Matrix& x, const Matrix& y, double penalty);
+
+// Regress each target on its own two predictors in the volatility panel.
+LinearForecast fitIndustryAr(const Matrix& x, const Matrix& y);
 
 // Pearson correlations between corresponding columns. Constant columns yield NaN.
 Vector pairedCorrelations(const Matrix& x, const Matrix& y);

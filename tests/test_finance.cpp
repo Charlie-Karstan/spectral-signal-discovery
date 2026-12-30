@@ -4,7 +4,65 @@
 
 using namespace ssd;
 
+namespace {
+
+void checkVolatilityWindows() {
+  std::vector<int> dates;
+  Matrix returns(62, 2);
+  for (Eigen::Index i = 0; i < returns.rows(); ++i) {
+    dates.push_back(static_cast<int>(i + 1));
+    const double r = (i / 5 + 1) * 0.01;
+    returns(i, 0) = std::expm1(r);
+    returns(i, 1) = 0;
+  }
+  const auto panel = makeVolatilityPanel(dates, returns);
+  check(panel.x.rows() == 8 && panel.x.cols() == 4 && panel.y.cols() == 2,
+        "Two predictors per industry and only complete blocks");
+  check(panel.origin.front() == 20 && panel.target_end.front() == 25 &&
+        panel.target_end.back() == 60, "Close of current and next complete block");
+  near(panel.x(0, 0), 2 * std::log(0.04), 1e-12, "Most recent block log variance");
+  near(panel.x(0, 2), 0.5 * (std::log(0.01) + std::log(0.02) + std::log(0.03) + std::log(0.04)),
+       1e-12, "Four-block mean of log variances");
+  near(panel.y(0, 0), 2 * std::log(0.05), 1e-12, "Next block log variance");
+  near(panel.x(0, 1), std::log(1e-12), 1e-12, "Floor zero variance before taking the log");
+  check(panel.x.bottomRows(7).leftCols(2) == panel.y.topRows(7), "Advance by one disjoint block");
+
+  const auto [train, validation, test] = splitForecastPanel(panel, 20, 32, 47, 61);
+  check(train.start == 0 && train.size == 2, "Remove target crossing validation boundary");
+  check(validation.start == 3 && validation.size == 2, "Remove target crossing test boundary");
+  check(test.start == 6 && test.size == 2, "Keep complete test targets");
+
+  returns.bottomRows(31).array() += 0.2;
+  const auto changed = makeVolatilityPanel(dates, returns);
+  check(changed.x.topRows(train.size) == panel.x.topRows(train.size) &&
+        changed.y.topRows(train.size) == panel.y.topRows(train.size),
+        "Future observations cannot alter the training panels");
+}
+
+void checkIndustryAr() {
+  Matrix x(6, 4);
+  x << 1, 3, 0, 2,
+       2, 1, 1, 0,
+       3, 0, 2, 1,
+       4, 2, 1, 4,
+       5, 3, 1, 2,
+       6, 1, 0, 2;
+  Matrix y(6, 2);
+  y.col(0) = (4 + 0.4 * x.col(0).array() + 0.2 * x.col(2).array()).matrix();
+  y.col(1) = (3 + 0.1 * x.col(1).array() - 0.3 * x.col(3).array()).matrix();
+  const auto fit = fitIndustryAr(x, y);
+  check(fit.predict(x).isApprox(y, 1e-12), "Recover known own-industry regressions");
+  x.col(1).array() += 10;
+  x.col(3).array() -= 10;
+  check(fit.predict(x).col(0).isApprox(y.col(0), 1e-12), "Other industries do not enter the AR fit");
+}
+
+}
+
 int main() try {
+  checkVolatilityWindows();
+  checkIndustryAr();
+
   std::vector<int> dates;
   Matrix returns(40, 2);
   for (int i = 0; i < 40; ++i) {

@@ -58,6 +58,42 @@ ForecastPanel makeForecastPanel(const std::vector<int>& dates, const Matrix& ret
   return panel;
 }
 
+ForecastPanel makeVolatilityPanel(const std::vector<int>& dates, const Matrix& returns) {
+  constexpr Eigen::Index sessions_per_block = 5;
+  constexpr Eigen::Index lookback_blocks = 4;
+  constexpr double variance_floor = 1e-12;
+
+  const auto blocks = returns.rows() / sessions_per_block;
+  const auto industries = returns.cols();
+  if (blocks <= lookback_blocks || industries == 0 ||
+      dates.size() != static_cast<std::size_t>(returns.rows()) || !strictlyIncreasing(dates) ||
+      !returns.allFinite() || (returns.array() <= -1.0).any()) {
+    throw std::invalid_argument("Volatility panel requires aligned daily returns and five complete blocks");
+  }
+
+  const Matrix log_returns = returns.array().log1p();
+  Matrix log_variance(blocks, industries);
+  for (Eigen::Index block = 0; block < blocks; ++block) {
+    const auto daily = log_returns.middleRows(block * sessions_per_block, sessions_per_block);
+    log_variance.row(block) = daily.array().square().colwise().mean().max(variance_floor).log();
+  }
+
+  const auto rows = blocks - lookback_blocks;
+  ForecastPanel panel{Matrix(rows, 2 * industries), Matrix(rows, industries), {}, {}};
+  panel.origin.reserve(rows);
+  panel.target_end.reserve(rows);
+
+  for (Eigen::Index row = 0; row < rows; ++row) {
+    const auto block = row + lookback_blocks - 1;
+    panel.x.row(row).head(industries) = log_variance.row(block);
+    panel.x.row(row).tail(industries) = log_variance.middleRows(row, lookback_blocks).colwise().mean();
+    panel.y.row(row) = log_variance.row(block + 1);
+    panel.origin.push_back(dates[(block + 1) * sessions_per_block - 1]);
+    panel.target_end.push_back(dates[(block + 2) * sessions_per_block - 1]);
+  }
+  return panel;
+}
+
 ForecastSplit splitForecastPanel(
   const ForecastPanel& panel, int train_start, int validation_start, int test_start, int test_end) {
   const bool ordered_boundaries = train_start < validation_start && validation_start < test_start
@@ -76,6 +112,7 @@ ForecastSplit splitForecastPanel(
   }
   const auto purgedSlice = [&](int start, int end) -> RowSlice {
     const auto first_origin = std::lower_bound(panel.origin.begin(), panel.origin.end(), start);
+    // An origin near the end of the window may have a target in the next window.
     const auto first_excluded = std::lower_bound(panel.target_end.begin(), panel.target_end.end(), end);
     const auto first = first_origin - panel.origin.begin();
     const auto last = first_excluded - panel.target_end.begin();
@@ -134,6 +171,34 @@ LinearForecast fitRidgeForecast(const Matrix& x, const Matrix& y, double penalty
     throw std::runtime_error("Ridge solve failed");
   }
   return {x_mean, y_mean, scale.cwiseInverse().asDiagonal() * coefficients};
+}
+
+LinearForecast fitIndustryAr(const Matrix& x, const Matrix& y) {
+  validateRegression(x, y);
+  const auto industries = y.cols();
+  if (x.rows() < 3 || x.cols() % 2 != 0 || x.cols() / 2 != industries) {
+    throw std::invalid_argument("Industry AR requires two predictors per outcome");
+  }
+
+  const Eigen::RowVectorXd x_mean = x.colwise().mean();
+  const Eigen::RowVectorXd y_mean = y.colwise().mean();
+  Matrix slopes = Matrix::Zero(x.cols(), industries);
+  Matrix own_history(x.rows(), 2);
+
+  for (Eigen::Index j = 0; j < industries; ++j) {
+    own_history.col(0) = x.col(j).array() - x_mean(j);
+    own_history.col(1) = x.col(j + industries).array() - x_mean(j + industries);
+
+    Eigen::ColPivHouseholderQR<Matrix> qr(own_history);
+    if (qr.rank() != 2) {
+      throw std::invalid_argument("Industry AR predictors are rank deficient");
+    }
+    const Vector centered_y = y.col(j).array() - y_mean(j);
+    const Vector beta = qr.solve(centered_y);
+    slopes(j, j) = beta(0);
+    slopes(j + industries, j) = beta(1);
+  }
+  return {x_mean, y_mean, std::move(slopes)};
 }
 
 Vector pairedCorrelations(const Matrix& x, const Matrix& y) {
