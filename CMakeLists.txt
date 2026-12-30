@@ -15,6 +15,7 @@ add_library(ssd
     src/spectral.cpp
     src/statistics.cpp
     src/synthetics.cpp
+    src/randomized.cpp
 )
 
 target_include_directories(ssd PUBLIC include)
@@ -47,3 +48,7 @@ add_test(NAME canonical_correlation_tests COMMAND ssd_cca_tests)
 add_executable(ssd_statistics_tests tests/test_statistics.cpp)
 target_link_libraries(ssd_statistics_tests PRIVATE ssd)
 add_test(NAME statistical_model_tests COMMAND ssd_statistics_tests)
+
+add_executable(ssd_randomized_tests tests/test_randomized.cpp)
+target_link_libraries(ssd_randomized_tests PRIVATE ssd)
+add_test(NAME randomized_decomposition_tests COMMAND ssd_randomized_tests)
