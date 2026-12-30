@@ -65,7 +65,7 @@ def main():
         args.archive.write_bytes(data)
     archive = args.archive.read_bytes()
     rows = list(extract(archive))
-    if not rows or rows[0][0][:4] != FIRST[:4] or rows[-1][0][:4] != LAST[:4]:
+    if not rows or rows[0][0] > "19990110" or rows[-1][0] < "20251224":
         raise ValueError("Source does not cover the full research sample")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", newline="") as stream:

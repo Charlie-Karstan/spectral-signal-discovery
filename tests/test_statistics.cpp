@@ -52,6 +52,13 @@ int main() try {
     near(projectionDistance(u, -2 * u.rowwise().reverse()), 0.0, 1e-12, "Basis and sign ambiguity");
     near(projectionDistance(u, Matrix(4, 0)), std::sqrt(2.0), 1e-12, "Empty selected subspace");
     near(projectionDistance(u, u.leftCols(1)), 1.0, 1e-12, "Nested subspace");
+    const auto fit = fitCcaQr(panels.x.topRows(1000), panels.y.topRows(1000));
+    const Matrix held_out = panels.x.bottomRows(20);
+    const auto filtered = filterCca(fit.model, fit.model.correlations(1));
+    check(filtered.correlations.size() == 1, "Filtering drops equality at the threshold");
+    check(filtered.transformX(held_out).isApprox(fit.model.transformX(held_out).leftCols(1)),
+          "Filtered directions preserve fitted centering");
+    check(filterCca(fit.model, 1.0).transformX(held_out).cols() == 0, "Empty filtered transformation");
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

@@ -46,4 +46,20 @@ Eigen::Index retainedRank(const Vector& correlations, double threshold) {
     return (correlations.array() > threshold).count();
 }
 
+CcaModel filterCca(const CcaModel& model, double threshold) {
+    const auto components = model.correlations.size();
+    if (model.x_directions.cols() != components || model.y_directions.cols() != components ||
+        model.x_directions.rows() != model.x_mean.size() ||
+        model.y_directions.rows() != model.y_mean.size()) {
+        throw std::invalid_argument("Incompatible fitted CCA dimensions");
+    }
+    if (components > 1 && (model.correlations.tail(components - 1).array() >
+                           model.correlations.head(components - 1).array()).any()) {
+        throw std::invalid_argument("Fitted canonical correlations must be descending");
+    }
+    const auto rank = retainedRank(model.correlations, threshold);
+    return {model.correlations.head(rank), model.x_directions.leftCols(rank),
+            model.y_directions.leftCols(rank), model.x_mean, model.y_mean};
+}
+
 } // namespace ssd

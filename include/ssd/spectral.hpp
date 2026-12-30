@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ssd/linalg.hpp"
+#include "ssd/cca.hpp"
 
 namespace ssd {
 
@@ -22,5 +22,8 @@ private:
 
 // Count correlations strictly above a singular-value threshold.
 Eigen::Index retainedRank(const Vector& correlations, double singular_threshold);
+
+// Keep the fitted directions strictly above the threshold and preserve centering.
+CcaModel filterCca(const CcaModel& model, double singular_threshold);
 
 } // namespace ssd
