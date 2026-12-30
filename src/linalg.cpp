@@ -1,11 +1,14 @@
-#include <stdexcept>
 #include "ssd/linalg.hpp"
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
 
 namespace ssd {
 
 Matrix centerColumns(const Matrix& X){
   if (X.size() == 0){
-    throw std::invalid_argument("centerColumns not implemented");
+    throw std::invalid_argument("Centering requires a nonempty matrix");
   }
 
   if (!X.allFinite()){
@@ -48,7 +51,7 @@ Matrix symmetricPowerSPD(const Matrix& A, double exponent){
   if (A.rows() != A.cols()){
     throw std::invalid_argument("Non-square Matrix rejected");
   }
-  if (!A.allFinite() || !std::isFinite(exponent)){
+  if (!A.allFinite() || !std::isfinite(exponent)){
     throw std::invalid_argument("Non-finite Matrix or exponent rejected");
   }
   if (!A.isApprox(A.transpose(), 1e-12)){
@@ -62,7 +65,7 @@ Matrix symmetricPowerSPD(const Matrix& A, double exponent){
   }
 
   Vector eigenvalues = solver.eigenvalues();
-  Matrix Q = solver.eigenvalues();
+  const Matrix& Q = solver.eigenvectors();
 
   double lambdaMin = eigenvalues.minCoeff();
   double lambdaMax = eigenvalues.maxCoeff();
@@ -76,8 +79,23 @@ Matrix symmetricPowerSPD(const Matrix& A, double exponent){
   }
   
   Vector powered = eigenvalues.array().pow(exponent);
+  if (!powered.allFinite()) {
+    throw std::overflow_error("Matrix power exceeds the representable range");
+  }
 
   return Q * powered.asDiagonal() * Q.transpose();
+}
+
+SVDResult thinSVD(const Matrix& A) {
+    if (A.size() == 0 || !A.allFinite()) {
+        throw std::invalid_argument("Thin SVD requires a nonempty finite matrix");
+    }
+
+    Eigen::JacobiSVD<Matrix> svd(A, Eigen::ComputeThinU | Eigen::ComputeThinV);
+    if (svd.info() != Eigen::Success) {
+        throw std::runtime_error("Singular value decomposition failed");
+    }
+    return {svd.matrixU(), svd.singularValues(), svd.matrixV()};
 }
 
 QRResult thinQR(const Matrix& A) {

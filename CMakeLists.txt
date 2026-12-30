@@ -16,7 +16,11 @@ add_library(ssd
 target_include_directories(ssd PUBLIC include)
 target_link_libraries(ssd PUBLIC Eigen3::Eigen)
 
-target_compile_options(ssd PRIVATE -Wall -Wextra -Wpedantic)
+if(MSVC)
+    target_compile_options(ssd PRIVATE /W4)
+else()
+    target_compile_options(ssd PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 add_executable(ssd_demo apps/main.cpp)
 target_link_libraries(ssd_demo PRIVATE ssd)
@@ -27,3 +31,7 @@ add_executable(ssd_tests tests/test_linalg.cpp)
 target_link_libraries(ssd_tests PRIVATE ssd)
 
 add_test(NAME linear_algebra_tests COMMAND ssd_tests)
+
+add_executable(ssd_decomposition_tests tests/test_decompositions.cpp)
+target_link_libraries(ssd_decomposition_tests PRIVATE ssd)
+add_test(NAME decomposition_tests COMMAND ssd_decomposition_tests)
