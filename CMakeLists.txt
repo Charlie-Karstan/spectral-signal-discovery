@@ -11,6 +11,10 @@ find_package(Eigen3 REQUIRED NO_MODULE)
 
 add_library(ssd
     src/linalg.cpp
+    src/cca.cpp
+    src/spectral.cpp
+    src/statistics.cpp
+    src/synthetics.cpp
 )
 
 target_include_directories(ssd PUBLIC include)
@@ -36,7 +40,10 @@ add_executable(ssd_decomposition_tests tests/test_decompositions.cpp)
 target_link_libraries(ssd_decomposition_tests PRIVATE ssd)
 add_test(NAME decomposition_tests COMMAND ssd_decomposition_tests)
 
-target_sources(ssd PRIVATE src/cca.cpp)
 add_executable(ssd_cca_tests tests/test_cca.cpp)
 target_link_libraries(ssd_cca_tests PRIVATE ssd)
 add_test(NAME canonical_correlation_tests COMMAND ssd_cca_tests)
+
+add_executable(ssd_statistics_tests tests/test_statistics.cpp)
+target_link_libraries(ssd_statistics_tests PRIVATE ssd)
+add_test(NAME statistical_model_tests COMMAND ssd_statistics_tests)
