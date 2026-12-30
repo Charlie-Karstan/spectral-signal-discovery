@@ -16,6 +16,7 @@ add_library(ssd
     src/statistics.cpp
     src/synthetics.cpp
     src/randomized.cpp
+    src/finance.cpp
 )
 
 target_include_directories(ssd PUBLIC include)
@@ -52,3 +53,10 @@ add_test(NAME statistical_model_tests COMMAND ssd_statistics_tests)
 add_executable(ssd_randomized_tests tests/test_randomized.cpp)
 target_link_libraries(ssd_randomized_tests PRIVATE ssd)
 add_test(NAME randomized_decomposition_tests COMMAND ssd_randomized_tests)
+
+add_executable(ssd_finance apps/finance.cpp)
+target_link_libraries(ssd_finance PRIVATE ssd)
+
+add_executable(ssd_finance_tests tests/test_finance.cpp)
+target_link_libraries(ssd_finance_tests PRIVATE ssd)
+add_test(NAME chronological_finance_tests COMMAND ssd_finance_tests)
