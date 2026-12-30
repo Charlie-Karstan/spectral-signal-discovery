@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
+project(SpectralSignalDiscovery VERSION 0.1.0 LANGUAGES CXX)
 
-project(SpectralSignalDiscovery LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(CTest)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -18,10 +18,13 @@ add_library(ssd
     src/randomized.cpp
     src/finance.cpp
 )
-
-target_include_directories(ssd PUBLIC include)
+add_library(ssd::ssd ALIAS ssd)
+target_include_directories(ssd PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+target_compile_features(ssd PUBLIC cxx_std_20)
 target_link_libraries(ssd PUBLIC Eigen3::Eigen)
-
 if(MSVC)
     target_compile_options(ssd PRIVATE /W4)
 else()
@@ -30,33 +33,44 @@ endif()
 
 add_executable(ssd_demo apps/main.cpp)
 target_link_libraries(ssd_demo PRIVATE ssd)
-
-enable_testing()
-
-add_executable(ssd_tests tests/test_linalg.cpp)
-target_link_libraries(ssd_tests PRIVATE ssd)
-
-add_test(NAME linear_algebra_tests COMMAND ssd_tests)
-
-add_executable(ssd_decomposition_tests tests/test_decompositions.cpp)
-target_link_libraries(ssd_decomposition_tests PRIVATE ssd)
-add_test(NAME decomposition_tests COMMAND ssd_decomposition_tests)
-
-add_executable(ssd_cca_tests tests/test_cca.cpp)
-target_link_libraries(ssd_cca_tests PRIVATE ssd)
-add_test(NAME canonical_correlation_tests COMMAND ssd_cca_tests)
-
-add_executable(ssd_statistics_tests tests/test_statistics.cpp)
-target_link_libraries(ssd_statistics_tests PRIVATE ssd)
-add_test(NAME statistical_model_tests COMMAND ssd_statistics_tests)
-
-add_executable(ssd_randomized_tests tests/test_randomized.cpp)
-target_link_libraries(ssd_randomized_tests PRIVATE ssd)
-add_test(NAME randomized_decomposition_tests COMMAND ssd_randomized_tests)
-
 add_executable(ssd_finance apps/finance.cpp)
 target_link_libraries(ssd_finance PRIVATE ssd)
+add_executable(ssd_statistics apps/statistics.cpp)
+target_link_libraries(ssd_statistics PRIVATE ssd)
+add_executable(ssd_benchmark benchmarks/run.cpp)
+target_link_libraries(ssd_benchmark PRIVATE ssd)
+target_include_directories(ssd_benchmark PRIVATE apps)
+target_compile_definitions(ssd_benchmark PRIVATE
+    SSD_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+    SSD_EIGEN_VERSION="${Eigen3_VERSION}"
+    SSD_BUILD_TYPE="$<CONFIG>"
+)
 
-add_executable(ssd_finance_tests tests/test_finance.cpp)
-target_link_libraries(ssd_finance_tests PRIVATE ssd)
-add_test(NAME chronological_finance_tests COMMAND ssd_finance_tests)
+if(BUILD_TESTING)
+    function(ssd_test target source test_name)
+        add_executable(${target} ${source})
+        target_link_libraries(${target} PRIVATE ssd)
+        add_test(NAME ${test_name} COMMAND ${target})
+    endfunction()
+    ssd_test(ssd_tests tests/test_linalg.cpp linear_algebra_tests)
+    ssd_test(ssd_decomposition_tests tests/test_decompositions.cpp decomposition_tests)
+    ssd_test(ssd_cca_tests tests/test_cca.cpp canonical_correlation_tests)
+    ssd_test(ssd_statistics_tests tests/test_statistics.cpp statistical_model_tests)
+    ssd_test(ssd_randomized_tests tests/test_randomized.cpp randomized_decomposition_tests)
+    ssd_test(ssd_finance_tests tests/test_finance.cpp chronological_finance_tests)
+endif()
+
+set(ssd_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/ssd)
+configure_package_config_file(cmake/ssdConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/ssdConfig.cmake"
+    INSTALL_DESTINATION ${ssd_cmake_dir}
+)
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/ssdConfigVersion.cmake"
+    COMPATIBILITY SameMajorVersion
+)
+install(TARGETS ssd EXPORT ssdTargets)
+install(DIRECTORY include/ssd DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT ssdTargets NAMESPACE ssd:: DESTINATION ${ssd_cmake_dir})
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ssdConfig.cmake"
+              "${CMAKE_CURRENT_BINARY_DIR}/ssdConfigVersion.cmake"
+        DESTINATION ${ssd_cmake_dir})
