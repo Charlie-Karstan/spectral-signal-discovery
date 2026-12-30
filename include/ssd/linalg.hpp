@@ -30,5 +30,3 @@ QRResult thinQR(const Matrix& A);
 SVDResult thinSVD(const Matrix& A);
 
 } // namespace ssd
-
-

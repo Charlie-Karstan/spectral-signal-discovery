@@ -5,27 +5,27 @@
 namespace ssd {
 
 struct CcaModel {
-    Vector correlations;
-    Matrix x_directions;
-    Matrix y_directions;
-    Eigen::RowVectorXd x_mean;
-    Eigen::RowVectorXd y_mean;
+  Vector correlations;
+  Matrix x_directions;
+  Matrix y_directions;
+  Eigen::RowVectorXd x_mean;
+  Eigen::RowVectorXd y_mean;
 
-    Matrix transformX(const Matrix& x) const;
-    Matrix transformY(const Matrix& y) const;
+  Matrix transformX(const Matrix& x) const;
+  Matrix transformY(const Matrix& y) const;
 };
 
 struct CcaFit {
-    CcaModel model;
-    Matrix x_scores;
-    Matrix y_scores;
+  CcaModel model;
+  Matrix x_scores;
+  Matrix y_scores;
 };
 
 struct CcaBasis {
-    Matrix q;
-    Matrix r;
-    Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic> permutation;
-    Eigen::RowVectorXd mean;
+  Matrix q;
+  Matrix r;
+  Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic> permutation;
+  Eigen::RowVectorXd mean;
 };
 
 // Centered X times permutation equals q * r. Each panel must have full

@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+from math import isfinite
 from pathlib import Path
 import re
 from urllib.request import urlopen
@@ -14,24 +15,27 @@ SOURCE = (
     "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/"
     "ftp/49_Industry_Portfolios_daily_CSV.zip"
 )
-FIRST = "19990101"
-LAST = "20251231"
+START = "19990101"
+END = "20251231"
+DAILY_TABLE = "Average Value Weighted Returns -- Daily"
 
 
-def extract(archive):
+def read_daily_returns(archive):
     with ZipFile(io.BytesIO(archive)) as bundle:
         members = [name for name in bundle.namelist() if name.lower().endswith(".csv")]
         if len(members) != 1:
             raise ValueError("Expected one CSV in the archive")
         lines = bundle.read(members[0]).decode("utf-8-sig").splitlines()
     vintage = re.search(r"using the (\d{6}) CRSP database", "\n".join(lines[:10]))
-    section = next(i for i, line in enumerate(lines) if line.strip() ==
-                   "Average Value Weighted Returns -- Daily")
+    section = next((i for i, line in enumerate(lines) if line.strip() == DAILY_TABLE), None)
+    if section is None:
+        raise ValueError(f"Missing table: {DAILY_TABLE}")
     table = csv.reader(lines[section + 1:])
-    header = [name.strip() for name in next(table)]
+    header = [name.strip() for name in next(table, [])]
     if len(header) != 50 or header[0] or len(set(header)) != 50:
         raise ValueError("Expected a date and 49 unique industry names")
 
+    rows = []
     previous = ""
     for row in table:
         if not row or not re.fullmatch(r"\d{8}", row[0].strip()):
@@ -40,14 +44,19 @@ def extract(archive):
         if date <= previous:
             raise ValueError(f"Unordered source date {date}")
         previous = date
-        if not FIRST <= date <= LAST:
+        if not START <= date <= END:
             continue
         if len(row) != len(header):
             raise ValueError(f"Unexpected field count on {date}")
         values = [float(value) for value in row[1:]]
-        if any(not (-100.0 < value < float("inf")) or value == -99.99 for value in values):
+        if any(not isfinite(value) or value <= -100.0 or value == -99.99 for value in values):
             raise ValueError(f"Missing or invalid industry return on {date}")
-        yield date, [format(value / 100.0, ".10g") for value in values], header[1:], vintage
+        rows.append([date, *(format(value / 100.0, ".10g") for value in values)])
+
+    # Allow for holidays at the start and end of the published series.
+    if not rows or rows[0][0] > "19990110" or rows[-1][0] < "20251224":
+        raise ValueError("Source does not cover the full research sample")
+    return header[1:], rows, vintage.group(1) if vintage else None
 
 
 def main():
@@ -64,24 +73,21 @@ def main():
             raise ValueError("Source did not return a ZIP archive")
         args.archive.write_bytes(data)
     archive = args.archive.read_bytes()
-    rows = list(extract(archive))
-    if not rows or rows[0][0] > "19990110" or rows[-1][0] < "20251224":
-        raise ValueError("Source does not cover the full research sample")
+    industries, rows, vintage = read_daily_returns(archive)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(["date", *rows[0][2]])
-        writer.writerows([date, *values] for date, values, _, _ in rows)
-    vintage = rows[0][3]
+        writer.writerow(["date", *industries])
+        writer.writerows(rows)
     meta = {
         "source": SOURCE,
-        "crsp_vintage": vintage.group(1) if vintage else None,
+        "crsp_vintage": vintage,
         "archive_sha256": hashlib.sha256(archive).hexdigest(),
         "normalized_sha256": hashlib.sha256(args.output.read_bytes()).hexdigest(),
         "first_session": rows[0][0],
         "last_session": rows[-1][0],
         "sessions": len(rows),
-        "industries": rows[0][2],
+        "industries": industries,
         "units": "daily simple returns as decimals, value-weighted"
     }
     args.output.with_suffix(".json").write_text(json.dumps(meta, indent=2) + "\n")

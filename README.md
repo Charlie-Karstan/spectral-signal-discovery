@@ -37,6 +37,8 @@ The ingestion script caches the source ZIP and accepts `--archive PATH` for an e
 
 The notebooks include their executed plots and tables. [Reference CSVs](results/reference/) preserve the benchmark, simulation, and financial summaries. Raw market inputs and regenerable run output live under `.build/`.
 
+The notebook setup cell resets Matplotlib to its default style and prints which font renderer it found. Figures use LaTeX Computer Modern when a TeX installation with `type1cm` and `cm-super` is available, with Matplotlib's bundled Computer Modern as a fallback.
+
 ## Methodology
 
 ### Exact CCA and fitted transformations

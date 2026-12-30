@@ -7,17 +7,17 @@
 namespace ssd {
 
 struct NullSimulation {
-    Eigen::Index observations;
-    Eigen::Index p;
-    Eigen::Index q;
-    Eigen::Index draws = 399;
-    std::uint64_t seed = 1729;
-    bool keep_spectra = false;
+  Eigen::Index observations;
+  Eigen::Index p;
+  Eigen::Index q;
+  Eigen::Index draws = 399;
+  std::uint64_t seed = 1729;
+  bool keep_spectra = false;
 };
 
 struct NullCalibration {
-    Vector maxima;
-    Matrix spectra; // Optional. Each row holds unsquared canonical correlations.
+  Vector maxima;
+  Matrix spectra; // Optional. Each row holds unsquared canonical correlations.
 };
 
 NullCalibration gaussianNull(const NullSimulation& config);
