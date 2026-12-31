@@ -14,8 +14,6 @@ struct ForecastPanel {
   std::vector<int> target_end;
 };
 
-// Daily simple returns in decimal units. Features are the current log
-// return, momentum sum, and trailing log-return RMS for each portfolio.
 ForecastPanel makeForecastPanel(const std::vector<int>& dates, const Matrix& returns, Eigen::Index horizon,
   Eigen::Index momentum, Eigen::Index volatility);
 
@@ -52,11 +50,10 @@ LinearForecast fitRidgeForecast(const Matrix& x, const Matrix& y, double penalty
 // Regress each target on its own two predictors in the volatility panel.
 LinearForecast fitIndustryAr(const Matrix& x, const Matrix& y);
 
-// Pearson correlations between corresponding columns. Constant columns yield NaN.
 Vector pairedCorrelations(const Matrix& x, const Matrix& y);
 double meanSquaredError(const Matrix& actual, const Matrix& predicted);
 
 // Shift the outcome basis as a panel, drawing distinct nonidentity rotations.
 Vector circularShiftMaxima(const CcaBasis& x, const CcaBasis& y, Eigen::Index draws, std::uint64_t seed);
 
-} // namespace ssd
+}
