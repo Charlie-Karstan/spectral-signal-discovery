@@ -16,7 +16,7 @@ QR avoids forming covariance inverse square roots. The upper Wachter edge screen
 ## Findings
 
 - In four independent Gaussian designs, Wachter screening selected a direction in 8.75–15.0% of trials. The 5% Monte Carlo rule selected in 3.75–5.63%.
-- With 241 observations, 38 and 28 features, and one population correlation of 0.60, Monte Carlo screening reduced mean predictor projector error from 1.28 at fixed rank two to 0.85. The oracle rank gave 0.84. Screening changes how many directions are kept. At a given rank the estimates are the same.
+- With 241 observations, 38 and 28 features, and one injected population relationship at correlation 0.60, Monte Carlo screening reduced mean predictor projector error from 1.28 at fixed rank two to 0.85. The oracle rank gave 0.84. Screening changes how many directions are kept. At a given rank the estimates are the same.
 - In the largest spiked benchmark, full CCA took 311 ms and both rank-eight randomized fits took about 110 ms. The explicit method was faster in the prepared decomposition. The matrix-free fit avoids the cross-matrix allocation.
 - In the secondary industry-volatility experiment, validation-selected rank improved on full CCA in all three holdouts. The per-industry autoregression had the lowest log-variance MSE in each.
 
@@ -42,6 +42,19 @@ auto selected = ssd::filterCca(fit.model, null_law.singularEdge());
 auto scores = selected.transformX(X_new);
 ~~~
 
+Install the library to a local prefix.
+
+~~~sh
+cmake --install .build/release --prefix "$PWD/.build/install"
+~~~
+
+Set `CMAKE_PREFIX_PATH` to that installation prefix when configuring the downstream project. In its CMakeLists.txt:
+
+~~~cmake
+find_package(ssd CONFIG REQUIRED)
+target_link_libraries(my_project PRIVATE ssd::ssd)
+~~~
+
 Open the [executed research notebook](notebooks/spectral_signal_discovery.ipynb) for the figures and comparisons. It runs from the committed aggregate results. Build, data and benchmark details are in the [reproduction notes](docs/reproducibility.md).
 
 ## Analyse your own data
@@ -54,7 +67,7 @@ Pass two numeric CSVs with observations in the same row order. Use the optional 
   --report summary,spectrum --output results/run1 --terminal
 ~~~
 
-CSV and terminal output are opt-in. The report names are summary, spectrum, directions, and scores. See the [input and output conventions](docs/reproducibility.md#external-csv-analysis) for the corresponding filenames.
+CSV and terminal output are opt-in. The report names are summary, spectrum, directions, and scores. Direction matrices contain all estimated canonical components. Score matrices contain only the retained components. See the [input and output conventions](docs/reproducibility.md#external-csv-analysis) for the corresponding filenames.
 
 From an external C++ project linked to `ssd::ssd`, call the writer with an already fitted model and threshold:
 
