@@ -57,7 +57,7 @@ Keep origins within each partition and target ends strictly before its right bou
 
 Apple M1 MacBook Air, 8 GB RAM, arm64 macOS 27.2.1 (26B131), AppleClang 21.0.0.21000503, Eigen 5.0.1, Release flags `-O3 -DNDEBUG` and one Eigen thread. Default relative cutoffs are $10^{-10}$ for QR pivots and $10^{-12}$ for eigenvalues in negative SPD powers.
 
-The [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_49_ind_port.html) archive is cached in `.build/data/` or supplied via `--archive PATH`. The [provenance metadata](../`results/reference/`data_provenance.json) records the source, CRSP vintage and both SHA-256 digests. Upstream data can change. Committed results are aggregates.
+The [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_49_ind_port.html) archive is cached in `.build/data/` or supplied via `--archive PATH`. The [provenance metadata](../results/reference/data_provenance.json) records the source, CRSP vintage and both SHA-256 digests. Upstream data can change. Committed results are aggregates.
 
 ## External CSV analysis
 
