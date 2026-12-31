@@ -15,3 +15,39 @@ At the close of block $t$, the 98 predictors are the 49 current log variances an
 An eligible row has its origin on or after the partition start and its target end before the next partition boundary. This drops targets that straddle a boundary. Feature windows can draw on earlier completed blocks. Fit means, directions and regressions once on each training window. Forecasts can use newly observed lagged volatility during validation and testing.
 
 Compare the historical training mean, lag-one persistence, and one two-predictor OLS regression per industry with full CCA, Wachter-selected CCA, and reduced-rank CCA. Select reduced rank by validation MSE over $\{0,1,2,4,8,16,24,32\}$, preferring the smaller rank on a tie. Fit all CCA forecasts by regressing the original targets on retained predictor scores. Treat the Wachter rule as a diagnostic under serial dependence. Pool squared errors equally across held-out blocks and industries. Report MSE and $R^2_{\mathrm{OS}}=1-\mathrm{MSE}/\mathrm{MSE}_{\mathrm{training\ mean}}$.
+
+## Build, run and plot
+
+The library requires CMake 3.20+, a C++20 compiler and Eigen. The Python kernel reads the committed aggregate CSVs by default. From the repository root:
+
+~~~sh
+cmake -S . -B .build/release -DCMAKE_BUILD_TYPE=Release
+cmake --build .build/release --parallel 3
+ctest --test-dir .build/release --output-on-failure
+
+.build/release/ssd_statistics .build/results default 1729 399 160 0.05
+.build/release/ssd_benchmark .build/results default 5 411
+python3 scripts/fetch_industries.py
+.build/release/ssd_finance .build/data/industry_daily.csv .build/results
+
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/jupyter nbconvert \
+  --to notebook --execute --inplace --ExecutePreprocessor.timeout=180 notebooks/spectral_signal_discovery.ipynb
+~~~
+
+Set the absolute path in SSD_RESULTS_DIR to read a fresh run. The saved figures use LaTeX Computer Modern. Set SSD_USE_TEX=1 to use a local TeX installation with type1cm and cm-super, or use the notebook's bundled Computer Modern default.
+
+The archive is cached in .build/data/ and can be supplied with --archive PATH. The [provenance file](../results/reference/data_provenance.json) records the source, CRSP vintage and both SHA-256 digests. The upstream archive can change. Only aggregate experiment outputs are committed.
+
+Use cmake --install .build/release --prefix PATH to install the library. Downstream CMake projects can add that prefix to CMAKE_PREFIX_PATH, call find_package(ssd CONFIG REQUIRED), and link ssd::ssd. The build directory also exposes the ssd::ssd alias.
+
+## Simulation and timing
+
+The search crosses T in {241, 481}, (p,q) in {(18,14), (38,28)}, ranks one and three, and spike correlations from 0.15 to 0.75 in steps of 0.15. Each signal condition has 160 replicates, with 160 additional independent null trials per shape. Each shape shares a separate 399-draw calibration. The fixed baseline always keeps two directions. The oracle keeps the true rank and uses the same estimated directions as the other methods. Projector distances are measured in the original coordinates and include rank mismatch. The same seeds reproduce the draws with the same C++ standard library implementation.
+
+For the timings, T = 4p + 1 and q = 3p/4, with p in {40, 80, 160, 320}. The two cases use independent Gaussian panels or eight injected spikes. Both randomized methods use the same rank-eight sketches with 16 extra columns and zero or two power iterations. They are timed against full Jacobi SVD. Prepared decomposition starts with K for explicit methods and Q_X,Q_Y for the implicit one. Whole-fit timings include centering, QR, and recovery of directions and scores. Each stage is timed separately, so the medians are not additive. The product test uses width 24. Allocation estimates describe individual double-precision buffers rather than process peak memory.
+
+Reference machine: Apple M1 MacBook Air, 8 GB RAM, arm64 macOS 27.2.1 (26B131). AppleClang 21.0.0.21000503, Eigen 5.0.1, Release flags -O3 -DNDEBUG, one Eigen thread. Each row reports the median and range of five repetitions after one warmup. Run timing separately from other experiments. Pass large as the profile for a larger optional case.
+
+QR rejects rank deficiency at a relative pivot tolerance of 10^-10 by default. SPD inversion by negative powers rejects an eigenvalue at or below 10^-12 of the largest. Wachter and the Gaussian null calibration require p+q<T-1. Greater ratios can give forced sample roots of one even in independent panels.
