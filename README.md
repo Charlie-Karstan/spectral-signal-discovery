@@ -22,7 +22,7 @@ Covariance whitening reduces this constrained optimisation problem to a singular
 
 $$
 K=S_{XX}^{-1/2}S_{XY}S_{YY}^{-1/2}
-=U\operatorname{diag}(s_i)V^\top.
+=U\mathrm{diag}(s_i)V^\top.
 $$
 
 The singular values $s_i$ are the sample canonical correlations.
@@ -91,7 +91,7 @@ $$
 K_Q\Omega=Q_X^\top(Q_Y\Omega).
 $$
 
-The resulting low-dimensional basis $Z=\operatorname{orth}(K_Q\Omega)$ gives
+The resulting low-dimensional basis $Z=\mathrm{orth}(K_Q\Omega)$ gives
 
 $$
 K_Q\approx ZZ^\top K_Q,
