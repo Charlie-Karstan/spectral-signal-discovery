@@ -88,7 +88,9 @@ CcaBasis factorCcaPanel(const Matrix& panel, double pivot_tolerance) {
   return {std::move(q), std::move(r), qr.colsPermutation(), std::move(mean)};
 }
 
-CcaFit recoverCca(const CcaBasis& x, const CcaBasis& y, const SVDResult& svd) {
+namespace {
+
+CcaFit recover(const CcaBasis& x, const CcaBasis& y, const SVDResult& svd, bool scores) {
   const auto rank = svd.s.size();
   const bool aligned_bases = validBasisDimensions(x) && validBasisDimensions(y)
                           && x.q.rows() == y.q.rows();
@@ -109,16 +111,33 @@ CcaFit recoverCca(const CcaBasis& x, const CcaBasis& y, const SVDResult& svd) {
 
   CcaModel model{clampCorrelations(svd.s), x.permutation * pivoted_x, y.permutation * pivoted_y,
                  x.mean, y.mean};
+  if (!scores) {
+    return {std::move(model), {}, {}};
+  }
   return {std::move(model), score_scale * (x.q * svd.U), score_scale * (y.q * svd.V)};
 }
 
-CcaFit fitCcaQr(const Matrix& x, const Matrix& y, double pivot_tolerance) {
+CcaFit fitQr(const Matrix& x, const Matrix& y, double pivot_tolerance, bool scores) {
   validatePair(x, y);
   const auto bx = factorCcaPanel(x, pivot_tolerance);
   const auto by = factorCcaPanel(y, pivot_tolerance);
   const Matrix cross = bx.q.transpose() * by.q;
   const auto svd = thinSVD(cross);
-  return recoverCca(bx, by, svd);
+  return recover(bx, by, svd, scores);
+}
+
+}
+
+CcaFit recoverCca(const CcaBasis& x, const CcaBasis& y, const SVDResult& svd) {
+  return recover(x, y, svd, true);
+}
+
+CcaFit fitCcaQr(const Matrix& x, const Matrix& y, double pivot_tolerance) {
+  return fitQr(x, y, pivot_tolerance, true);
+}
+
+CcaModel fitCcaQrModel(const Matrix& x, const Matrix& y, double pivot_tolerance) {
+  return fitQr(x, y, pivot_tolerance, false).model;
 }
 
 Vector ccaSpectrum(const Matrix& x, const Matrix& y, double pivot_tolerance) {

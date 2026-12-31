@@ -44,6 +44,34 @@ auto scores = selected.transformX(X_new);
 
 Open the [executed research notebook](notebooks/spectral_signal_discovery.ipynb) for the figures and comparisons. It runs from the committed aggregate results. Build, data and benchmark details are in the [reproduction notes](docs/reproducibility.md).
 
+## Analyse your own data
+
+Pass two numeric CSVs with observations in the same row order. Use the optional header flag if both files begin with feature names.
+
+~~~sh
+.build/release/ssd_analyze X.csv Y.csv
+.build/release/ssd_analyze X.csv Y.csv --header --method monte-carlo \
+  --report summary,spectrum --output results/run1 --terminal
+~~~
+
+CSV and terminal output are opt-in. The report names are summary, spectrum, directions, and scores. See the [input and output conventions](docs/reproducibility.md#external-csv-analysis) for the corresponding filenames.
+
+From an external C++ project linked to `ssd::ssd`, call the writer with an already fitted model and threshold:
+
+~~~cpp
+#include <ssd/report.hpp>
+#include <ssd/spectral.hpp>
+
+const auto model = ssd::fitCcaQrModel(X, Y);
+const ssd::WachterLaw nullLaw(X.rows(), X.cols(), Y.cols());
+
+ssd::ReportData data{model.correlations, X.rows(), {X.cols()}, {Y.cols()}};
+data.method = ssd::SelectionMethod::wachter;
+data.threshold = nullLaw.singularEdge();
+data.model = &model;
+ssd::writeReport("results/run1", data, {.summary = true, .directions = true});
+~~~
+
 ## References
 
 [Hotelling (1936)](https://doi.org/10.1093/biomet/28.3-4.321) · [Johnstone (2008), Wachter law and the Jacobi ensemble](https://doi.org/10.1214/08-AOS605) · [Halko, Martinsson and Tropp (2011)](https://tropp.caltech.edu/papers/HMT11-Finding-Structure.pdf)

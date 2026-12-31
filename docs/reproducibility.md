@@ -51,3 +51,18 @@ For the timings, T = 4p + 1 and q = 3p/4, with p in {40, 80, 160, 320}. The two 
 Reference machine: Apple M1 MacBook Air, 8 GB RAM, arm64 macOS 27.2.1 (26B131). AppleClang 21.0.0.21000503, Eigen 5.0.1, Release flags -O3 -DNDEBUG, one Eigen thread. Each row reports the median and range of five repetitions after one warmup. Run timing separately from other experiments. Pass large as the profile for a larger optional case.
 
 QR rejects rank deficiency at a relative pivot tolerance of 10^-10 by default. SPD inversion by negative powers rejects an eigenvalue at or below 10^-12 of the largest. Wachter and the Gaussian null calibration require p+q<T-1. Greater ratios can give forced sample roots of one even in independent panels.
+
+## External CSV analysis
+
+The CLI expects two comma-separated rectangular tables with one paired observation per row, in the same order. By default every row is numeric. Pass --header to treat the first row of both files as feature names. Fields are unquoted, can have surrounding whitespace, and must be nonempty. Use finite numbers and a period as the decimal separator. Omit date and ID columns. Centered panels must have full column rank and p + q < T - 1 for both selection rules.
+
+--method accepts wachter (the default) or monte-carlo (399 Gaussian null draws, seed 1729, level 0.05). The Monte Carlo p-value tests the global reference null. Use --terminal for a short display and --report for a comma-separated list from the table. --output chooses the destination, which defaults to the current directory. Each requested file replaces the file of the same name there.
+
+| Report | Files | Contents |
+| --- | --- | --- |
+| summary | summary.csv | Dimensions, rule, component count, threshold, retained rank, largest correlation, global Monte Carlo p-value, and fit time in milliseconds. Blank fields mean unavailable. Fit time excludes calibration and file writing. |
+| spectrum | spectrum.csv | One-based component index, correlation and its square, strict threshold selection flag, and spectrum type. The CLI produces a full exact spectrum. External callers can label randomized spectra, with extent inferred from the number of supplied components. |
+| directions | x_directions.csv, y_directions.csv | Coefficients in original feature coordinates for each estimated component. Rows use header names when provided. |
+| scores | x_scores.csv, y_scores.csv | One-based observation indices and one score column per retained component. At rank zero, only the observation column is written. |
+
+The reusable writer takes a descending spectrum and optional selection metadata. With a threshold it retains components strictly above that value. A missing threshold retains all supplied components. Provide the full fitted model for directions. For scores, pass each original panel through ReportPanel::observations together with the fitted model, or supply precomputed scores in spectrum order through ReportPanel::scores. The writer transforms only the retained components of panels whose scores are required and absent.

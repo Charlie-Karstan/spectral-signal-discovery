@@ -32,6 +32,8 @@ struct CcaBasis {
 // column rank. A relative pivot tolerance screens numerically singular panels.
 CcaBasis factorCcaPanel(const Matrix& panel, double pivot_tolerance = 1e-10);
 CcaFit fitCcaQr(const Matrix& x, const Matrix& y, double pivot_tolerance = 1e-10);
+// Fit correlations and directions without forming training scores.
+CcaModel fitCcaQrModel(const Matrix& x, const Matrix& y, double pivot_tolerance = 1e-10);
 CcaFit fitCcaWhitening(const Matrix& x, const Matrix& y);
 Vector ccaSpectrum(const Matrix& x, const Matrix& y, double pivot_tolerance = 1e-10);
 

@@ -17,6 +17,7 @@ add_library(ssd
     src/synthetics.cpp
     src/randomized.cpp
     src/finance.cpp
+    src/report.cpp
 )
 add_library(ssd::ssd ALIAS ssd)
 target_include_directories(ssd PUBLIC
@@ -33,6 +34,8 @@ endif()
 
 add_executable(ssd_demo apps/main.cpp)
 target_link_libraries(ssd_demo PRIVATE ssd)
+add_executable(ssd_analyze apps/analyze.cpp)
+target_link_libraries(ssd_analyze PRIVATE ssd)
 add_executable(ssd_finance apps/finance.cpp)
 target_link_libraries(ssd_finance PRIVATE ssd)
 add_executable(ssd_statistics apps/statistics.cpp)
@@ -58,6 +61,9 @@ if(BUILD_TESTING)
     ssd_test(ssd_statistics_tests tests/test_statistics.cpp statistical_model_tests)
     ssd_test(ssd_randomized_tests tests/test_randomized.cpp randomized_decomposition_tests)
     ssd_test(ssd_finance_tests tests/test_finance.cpp chronological_finance_tests)
+    ssd_test(ssd_report_tests tests/test_report.cpp report_tests)
+    add_test(NAME analyze_cli_tests COMMAND ${CMAKE_COMMAND}
+        -DANALYZE=$<TARGET_FILE:ssd_analyze> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_analyze.cmake)
 endif()
 
 set(ssd_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/ssd)
@@ -69,6 +75,7 @@ write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/ssdConfigVersion.c
     COMPATIBILITY SameMajorVersion
 )
 install(TARGETS ssd EXPORT ssdTargets)
+install(TARGETS ssd_analyze)
 install(DIRECTORY include/ssd DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(EXPORT ssdTargets NAMESPACE ssd:: DESTINATION ${ssd_cmake_dir})
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ssdConfig.cmake"
